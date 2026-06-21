@@ -9,6 +9,9 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@elysia/eden": "^1.4.10",
+    "@tanstack/react-query": "^5.101.0",
+    "elysia": "^1.4.29",
     "nanoid": "^5.1.15",
     "next": "16.2.9",
     "react": "19.2.4",
@@ -16,6 +19,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/bun": "^1.3.14",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
