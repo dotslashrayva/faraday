@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
+import { Providers } from "@/components/providers";
 import { JetBrains_Mono } from "next/font/google";
 import "./globals.css";
-import { Providers } from "@/components/providers";
 
 const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
