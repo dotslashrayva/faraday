@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { client } from "@/lib/client";
@@ -25,8 +25,36 @@ export default function Room() {
   const [copyStatus, setCopyStatus] = useState("COPY");
   const [timeRemaining, setTimeRemaining] = useState<number | null>(null);
 
-  // Method to get messages
-  const { data: messages, refetch } = useQuery({
+  const { data: ttlData } = useQuery({
+    queryKey: ["ttl", roomId],
+    queryFn: async () => {
+      const res = await client.room.ttl.get({ query: { roomId } });
+      return res.data;
+    },
+  });
+
+  const [lastTtl, setLastTtl] = useState<number | undefined>(undefined);
+  if (ttlData?.ttl !== undefined && ttlData.ttl !== lastTtl) {
+    setLastTtl(ttlData.ttl);
+    setTimeRemaining(ttlData.ttl);
+  }
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTimeRemaining((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Method to destroy room
+  const { mutate: destroyRoom } = useMutation({
+    mutationFn: async () => {
+      await client.room.delete(null, { query: { roomId } });
+    },
+  });
+
+  // Method to fetch messages
+  const { data: messages } = useQuery({
     queryKey: ["messages", roomId],
     queryFn: async () => {
       const res = await client.messages.get({ query: { roomId } });
@@ -34,8 +62,7 @@ export default function Room() {
     },
   });
 
-  // Method to refresh cache
-  // Get live updates
+  // Method to get back live updates
   useLiveMessages(roomId);
 
   // Method to send message
@@ -57,14 +84,17 @@ export default function Room() {
 
   return (
     <main className="flex flex-col h-screen max-h-screen overflow-hidden">
+      {/* Header */}
       <header className="border-b border-zinc-800 p-4 flex items-center justify-between bg-zinc-900/30">
         <div className="flex items-center gap-4">
+          {/* Room Info */}
           <div className="flex flex-col">
             <span className="text-xs text-zinc-500 uppercase">Room ID</span>
-
             <div className="flex items-center gap-4">
+              {/* ID */}
               <span className="font-bold text-green-500">{roomId}</span>
 
+              {/* URL Copy Button */}
               <button
                 onClick={copyLink}
                 className="text-[10px] bg-zinc-800 hover:bg-zinc-700 px-2 py-0.5 rounded text-zinc-400 hover:text-zinc-200 transition-colors"
@@ -74,8 +104,10 @@ export default function Room() {
             </div>
           </div>
 
+          {/* Divider */}
           <div className="h-8 w-px bg-zinc-800" />
 
+          {/* Self Destruct Countdown */}
           <div className="flex flex-col">
             <span className="text-xs text-zinc-500 uppercase">
               Self-Destruct
@@ -91,7 +123,11 @@ export default function Room() {
           </div>
         </div>
 
-        <button className="text-xs bg-zinc-800 hover:bg-red-600 px-3 py-1.5 rounded text-zinc-400 hover:text-white font-bold transition-all group flex items-center gap-2 disabled:opacity-50">
+        {/* Destroy Button */}
+        <button
+          onClick={() => destroyRoom()}
+          className="text-xs bg-zinc-800 hover:bg-red-600 px-3 py-1.5 rounded text-zinc-400 hover:text-white font-bold transition-all group flex items-center gap-2 disabled:opacity-50"
+        >
           <span className="group-hover:animate-pulse">💣</span>
           DESTROY NOW
         </button>

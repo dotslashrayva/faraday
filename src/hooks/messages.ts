@@ -34,6 +34,12 @@ export function useLiveMessages(roomId: string) {
       });
     };
 
+    es.addEventListener("destroy", () => {
+      es.close();
+      queryClient.removeQueries({ queryKey: ["messages", roomId] });
+      window.location.href = "/?destroyed=true";
+    });
+
     return () => es.close();
   }, [roomId, queryClient]);
 }

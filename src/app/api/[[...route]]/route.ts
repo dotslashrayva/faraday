@@ -107,15 +107,22 @@ const messages = new Elysia({ prefix: "/messages" })
       set.headers["cache-control"] = "no-cache";
       set.headers["connection"] = "keep-alive";
 
-      const channel = `room:${auth.roomId}`;
+      const msgChannel = `room:${auth.roomId}`;
+      const destroyChannel = `destroy:${auth.roomId}`;
       const sub = await redis.duplicate();
       const encoder = new TextEncoder();
       let ping: ReturnType<typeof setInterval>;
 
       const stream = new ReadableStream({
         async start(controller) {
-          await sub.subscribe(channel, (message: string) => {
+          await sub.subscribe(msgChannel, (message: string) => {
             controller.enqueue(encoder.encode(`data: ${message}\n\n`));
+          });
+
+          await sub.subscribe(destroyChannel, (message: string) => {
+            controller.enqueue(
+              encoder.encode(`event: destroy\ndata: ${message}\n\n`),
+            );
           });
 
           ping = setInterval(() => {
@@ -124,7 +131,8 @@ const messages = new Elysia({ prefix: "/messages" })
         },
         async cancel() {
           clearInterval(ping);
-          await sub.unsubscribe(channel);
+          await sub.unsubscribe(msgChannel);
+          await sub.unsubscribe(destroyChannel);
           sub.close();
         },
       });
@@ -134,9 +142,41 @@ const messages = new Elysia({ prefix: "/messages" })
     { query: z.object({ roomId: z.string() }) },
   );
 
-const rooms = new Elysia({ prefix: "/room" }).post("/create", createNewRoom);
+const rooms = new Elysia({ prefix: "/room" })
+  .post("/create", createNewRoom)
+  .use(authMiddleware)
+  .get(
+    "/ttl",
+    async ({ auth }) => {
+      const key = `meta:${auth.roomId}`;
+      const roomTtl = await redis.ttl(key);
+      return { ttl: roomTtl > 0 ? roomTtl : 0 };
+    },
+    {
+      query: z.object({ roomId: z.string() }),
+    },
+  )
+  .delete(
+    "/",
+    async ({ auth }) => {
+      await Promise.all([
+        redis.del(`meta:${auth.roomId}`),
+        redis.del(`messages:${auth.roomId}`),
+      ]);
+
+      await redis.publish(
+        `destroy:${auth.roomId}`,
+        JSON.stringify({ isDestroyed: true }),
+      );
+    },
+    {
+      query: z.object({ roomId: z.string() }),
+    },
+  );
+
 const app = new Elysia({ prefix: "/api" }).use(rooms).use(messages);
 
 export const GET = app.fetch;
 export const POST = app.fetch;
+export const DELETE = app.fetch;
 export type App = typeof app;
