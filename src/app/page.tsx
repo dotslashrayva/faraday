@@ -1,54 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { nanoid } from "nanoid";
 import { useMutation } from "@tanstack/react-query";
 import { client } from "@/lib/client";
 import { useRouter } from "next/navigation";
-
-const STORAGE_KEY = "chat_username";
-const ANIMALS = [
-  "wolf",
-  "hawk",
-  "bear",
-  "bull",
-  "eagle",
-  "falcon",
-  "shark",
-  "whale",
-  "fox",
-  "owl",
-  "panda",
-  "otter",
-];
-
-const generateUsername = () => {
-  const word = ANIMALS[Math.floor(Math.random() * ANIMALS.length)];
-  const id = nanoid(5);
-
-  return `anonymous-${word}-${id}`;
-};
+import { useUsername } from "@/hooks/username";
 
 export default function Home() {
-  const [username, setUsername] = useState("");
+  const { username } = useUsername();
   const router = useRouter();
-
-  useEffect(() => {
-    const main = () => {
-      const stored = localStorage.getItem(STORAGE_KEY);
-
-      if (stored) {
-        setUsername(stored);
-        return;
-      }
-
-      const generated = generateUsername();
-      localStorage.setItem(STORAGE_KEY, generated);
-      setUsername(generated);
-    };
-
-    main();
-  }, []);
 
   const { mutate: createRoom } = useMutation({
     mutationFn: async () => {

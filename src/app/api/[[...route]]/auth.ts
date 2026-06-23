@@ -1,10 +1,5 @@
-import { redis } from "bun";
+import { getMeta } from "@/lib/types";
 import Elysia from "elysia";
-
-interface RoomMetadata {
-  connected: string[];
-  createdAt: number;
-}
 
 class AuthError extends Error {
   constructor(message: string) {
@@ -29,8 +24,7 @@ export const authMiddleware = new Elysia({ name: "auth" })
       throw new AuthError("Missing room id or token");
     }
 
-    const raw = await redis.get(`meta:${roomId}`);
-    const meta: RoomMetadata | null = raw ? JSON.parse(raw) : null;
+    const meta = await getMeta(roomId);
     const connected = meta?.connected;
 
     if (!connected?.includes(token)) {

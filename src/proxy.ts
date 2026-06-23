@@ -1,18 +1,17 @@
 import { redis } from "bun";
 import { nanoid } from "nanoid";
 import { NextRequest, NextResponse } from "next/server";
-
-interface RoomMetadata {
-  connected: string[];
-  createdAt: number;
-}
+import { getMeta } from "./lib/types";
 
 export default async function proxy(req: NextRequest) {
   const roomId = req.nextUrl.pathname.split("/").pop();
-  const key = `meta:${roomId}`;
 
-  const raw = await redis.get(key);
-  const meta: RoomMetadata | null = raw ? JSON.parse(raw) : null;
+  if (!roomId) {
+    return NextResponse.redirect(new URL("/", req.url));
+  }
+
+  const key = `meta:${roomId}`;
+  const meta = await getMeta(roomId);
 
   if (!meta) {
     return NextResponse.redirect(new URL("/?error=room-not-found", req.url));
@@ -40,7 +39,11 @@ export default async function proxy(req: NextRequest) {
 
   meta.connected.push(token);
 
+  const remaining = await redis.ttl(key);
   await redis.set(key, JSON.stringify(meta));
+  if (remaining > 0) {
+    await redis.expire(key, remaining);
+  }
 
   return response;
 }
